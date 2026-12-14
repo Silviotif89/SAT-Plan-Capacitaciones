@@ -3,6 +3,16 @@
   'use strict'
   const xml = value => String(value ?? '').replace(/[&<>"']/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&apos;' })[char])
   const textBytes = value => new TextEncoder().encode(value)
+  const formatTime12 = value => {
+    const raw = String(value ?? '').trim()
+    if (!raw) return ''
+    const match = /^(\d{1,2})(?::(\d{2})(?::(\d{2})(?:\.\d+)?)?)?$/.exec(raw)
+    if (!match) return raw
+    const hour = Number(match[1]), minute = Number(match[2] || 0), second = Number(match[3] || 0)
+    if (hour > 23 || minute > 59 || second > 59) return raw
+    return `${hour % 12 || 12}:${String(minute).padStart(2, '0')} ${hour < 12 ? 'a. m.' : 'p. m.'}`
+  }
+  window.SATFormatTime12 = formatTime12
   const safeName = value => String(value || 'DELEGACION').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^A-Za-z0-9]+/g, '_').replace(/^_|_$/g, '').toUpperCase()
   const periodKey = plan => {
     const explicit = String(plan?.period || '').slice(0, 7)
@@ -35,7 +45,7 @@
     const monthName = new Intl.DateTimeFormat('es-NI', { month: 'long' }).format(date)
     return `${weekday[0].toLocaleUpperCase('es-NI')}${weekday.slice(1)} ${day} de ${monthName} de ${year}`
   }
-  const timeRange = item => [item.startTime, item.endTime].filter(Boolean).join(' - ')
+  const timeRange = item => [formatTime12(item.startTime), formatTime12(item.endTime)].filter(Boolean).join(' - ')
   const delegationTitle = delegation => ['RACCN', 'RACCS'].includes(String(delegation).toUpperCase()) ? 'DELEGACIÓN REGIONAL DE' : 'DELEGACIÓN DEPARTAMENTAL DE'
   const activities = plan => [...(plan.activities || [])].filter(item => String(item.status || '').toUpperCase() !== 'CANCELADA' && !item.draft && (!item.date || String(item.date).startsWith(`${periodKey(plan)}-`))).sort((a, b) => String(a.date || '').localeCompare(String(b.date || '')) || String(a.startTime || '').localeCompare(String(b.startTime || '')))
   const crcTable = (() => { const table = new Uint32Array(256); for (let n = 0; n < 256; n += 1) { let c = n; for (let k = 0; k < 8; k += 1) c = (c & 1) ? (0xedb88320 ^ (c >>> 1)) : (c >>> 1); table[n] = c >>> 0 } return table })()
@@ -185,13 +195,7 @@
     const monthName = new Intl.DateTimeFormat('es-NI', { month: 'long' }).format(date)
     return `${weekday[0].toLocaleUpperCase('es-NI')}${weekday.slice(1)} ${day} de ${monthName} de ${year}`
   }
-  const templateTime = value => {
-    const match = String(value || '').trim().match(/^(\d{1,2}):(\d{2})$/)
-    if (!match) return String(value || '').trim()
-    const hour = Number(match[1])
-    if (hour > 23) return String(value || '').trim()
-    return `${hour % 12 || 12}:${match[2]} ${hour < 12 ? 'a.m.' : 'p.m.'}`
-  }
+  const templateTime = formatTime12
   const templateSchedule = item => [templateTime(item.startTime), templateTime(item.endTime)].filter(Boolean).join(' – ')
   const templateLocation = item => {
     const location = String(item.location || '').trim()
@@ -480,14 +484,7 @@
     download(zipFile.generate({ type: 'uint8array', compression: 'DEFLATE' }), 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', `PLAN_DDT_${ddtPeriod.slug}.docx`)
   }
   const columnLetter = index => String.fromCharCode(65 + index)
-  const timeLabel = value => {
-    const raw = String(value || '').trim()
-    const match = /^(\d{1,2}):(\d{2})$/.exec(raw)
-    if (!match) return raw
-    const hour = Number(match[1]), minute = match[2]
-    if (hour > 23 || Number(minute) > 59) return raw
-    return `${String(hour % 12 || 12).padStart(2, '0')}:${minute} ${hour < 12 ? 'a. m.' : 'p. m.'}`
-  }
+  const timeLabel = formatTime12
   const scheduleLabel = item => [timeLabel(item.startTime), timeLabel(item.endTime)].filter(Boolean).join(' – ')
   const facilitatorLabel = item => {
     const provider = String(item.trainingProvider || '').trim()

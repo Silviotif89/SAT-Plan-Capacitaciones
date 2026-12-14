@@ -564,10 +564,8 @@
     return year && month && day ? `${day}/${month}/${year}` : value
   }
   function formatActivityTime(value) {
-    if (!value) return '—'
-    const [hourText, minuteText = '00'] = String(value).split(':')
-    const hour = Number(hourText); if (!Number.isFinite(hour)) return value
-    return `${String(hour % 12 || 12).padStart(2, '0')}:${minuteText} ${hour < 12 ? 'a. m.' : 'p. m.'}`
+    const formatted = window.SATFormatTime12 ? window.SATFormatTime12(value) : String(value ?? '').trim()
+    return formatted || '—'
   }
   function renderActivityTable(root, items, current) {
     const canManage = !delegationSession || delegationCanEdit
@@ -957,11 +955,7 @@
     return `${weekday[0].toLocaleUpperCase('es-NI')}${weekday.slice(1)} ${day} de ${monthLabel} de ${year}`
   }
   function ddtTimeLabel(value) {
-    const raw = String(value || '').trim(), match = /^(\d{1,2}):(\d{2})$/.exec(raw)
-    if (!match) return raw
-    const hour = Number(match[1]), minute = Number(match[2])
-    if (hour > 23 || minute > 59) return raw
-    return `${String(hour % 12 || 12).padStart(2, '0')}:${match[2]} ${hour < 12 ? 'a. m.' : 'p. m.'}`
+    return window.SATFormatTime12 ? window.SATFormatTime12(value) : String(value ?? '').trim()
   }
   function renderDdtActivities(activities) {
     ddtActivities = activities
@@ -1635,7 +1629,8 @@
   function assignmentCard({ row, activity, index }) {
     const card = document.createElement('article'); card.className = 'assignment-card'
     const heading = document.createElement('div'); heading.className = 'assignment-heading'
-    heading.append(text('strong', activity.topic || 'Capacitación sin tema'), text('small', `${row.delegation}${activity.municipality ? ` · ${activity.municipality}` : ''}${activity.startTime ? ` · ${activity.startTime}` : ''}`))
+    const startTime = String(activity.startTime || '').trim()
+    heading.append(text('strong', activity.topic || 'Capacitación sin tema'), text('small', `${row.delegation}${activity.municipality ? ` · ${activity.municipality}` : ''}${startTime ? ` · ${formatActivityTime(startTime)}` : ''}`))
     const selector = assignmentSelect(activity.ddtFacilitator)
     const save = adminButton(activity.ddtFacilitator ? 'Actualizar' : 'Asignar', async () => {
       const activities = clone(row.activities); activities[index] = { ...activities[index], ddtFacilitator: selector.value }
@@ -1879,7 +1874,7 @@
         const heading = document.createElement('summary'); heading.className = 'admin-activity-heading'
         const titleWrap = document.createElement('span'); titleWrap.className = 'activity-status'; titleWrap.append(text('strong', `${index + 1}. ${item.topic || 'Capacitación sin tema'}`)); if (cancelledItem) titleWrap.append(text('span', 'CANCELADA', 'cancelled-badge')); heading.append(titleWrap)
         const fieldGrid = document.createElement('div'); fieldGrid.className = 'admin-all-fields'
-        ADMIN_FIELDS.forEach(([key, title]) => fieldGrid.append(adminField(title, item[key])))
+        ADMIN_FIELDS.forEach(([key, title]) => fieldGrid.append(adminField(title, ['startTime', 'endTime'].includes(key) ? formatActivityTime(item[key]) : item[key])))
         if (cancelledItem) {
           fieldGrid.append(adminField('Fecha de cancelación', formatDateTime(item.cancelledAt)), adminField('Cancelada por', item.cancelledBy || item.cancelledByRole))
           const reason = text('div', `Motivo: ${item.cancellationReason || 'No indicado'}`, 'cancelled-reason'); fieldGrid.append(reason)
