@@ -67,6 +67,21 @@
     if (!year || !month || month < 1 || month > 12) return 'Noviembre 2026'
     return `${periodMonths[month - 1]} ${year}`
   }
+  function setAdminPeriod(period) {
+    if (!/^\d{4}-\d{2}$/.test(String(period || ''))) return
+    adminPeriod = String(period)
+    const [year, month] = adminPeriod.split('-').map(Number)
+    $('periodMonth').textContent = periodMonths[month - 1]
+    $('periodYear').textContent = year
+    $('periodBrowseYear').textContent = year
+    $('periodYearPrev').disabled = year <= 1
+    $('periodYearNext').disabled = year >= 9999
+    $('periodPrev').disabled = year === 1 && month === 1
+    $('periodNext').disabled = year === 9999 && month === 12
+    $('periodMonths').querySelectorAll('button').forEach((button, index) => {
+      button.setAttribute('aria-pressed', String(index + 1 === month))
+    })
+  }
   function isDateInPeriod(value, period = adminPeriod) {
     const date = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(value || ''))
     if (!date || `${date[1]}-${date[2]}` !== String(period || '').slice(0, 7)) return false
@@ -1377,7 +1392,7 @@
     }
     const close = () => { panel.hidden = true; toggle.setAttribute('aria-expanded', 'false') }
     function choose(year, month) {
-      adminPeriod = String(year).padStart(4, '0') + '-' + String(month).padStart(2, '0')
+      setAdminPeriod(String(year).padStart(4, '0') + '-' + String(month).padStart(2, '0'))
       browseYear = year
       render()
       if (!panel.hidden) { close(); toggle.focus() }
@@ -1501,6 +1516,52 @@
       if (!result?.length) { toast('No se guardó: el registro cambió desde que lo abriste. Presioná Actualizar antes de editar.'); return false }
       Object.assign(row, result[0]); toast(description); renderAdmin(row.id); return true
     } catch (error) { toast(`No se pudo guardar: ${error.message}`); return false }
+  }
+  async function moveAdminActivity(row, activity, draft, targetPeriod) {
+    const session = getAdminSession()
+    if (!session) { toast('La sesión administrativa expiró. Iniciá sesión nuevamente.'); return false }
+    try {
+      const destinationTable = targetPeriod === '2026-11' ? TABLE : 'sat_monthly_plans'
+      const destinationPeriod = targetPeriod === '2026-11' ? '' : `&period=eq.${targetPeriod}-01`
+      const destinationRows = await api(
+        `/rest/v1/${destinationTable}?delegation=eq.${encodeURIComponent(row.delegation)}${destinationPeriod}&select=id,updated_at,status`,
+        {}, session.accessToken
+      )
+      if (!Array.isArray(destinationRows) || destinationRows.length > 1) {
+        throw new Error('No se pudo determinar si existe el plan destino. Actualizá la vista e intentá de nuevo.')
+      }
+      const destination = destinationRows[0] || null
+      const destinationNote = destination
+        ? `El plan destino ya existe y conservará su estado (${destination.status}).`
+        : 'Se creará un plan destino en estado BORRADOR, listo para completar por la delegación.'
+      const question = `¿Mover «${draft.topic || activity.topic || 'Capacitación'}» de ${periodLabel(row.period || adminPeriod)} a ${periodLabel(targetPeriod)} con fecha principal ${draft.date}?\n\n${destinationNote}\nSe conservarán el estado de la capacitación, sus demás campos y las otras actividades de ambos planes.`
+      if (!window.confirm(question)) return false
+
+      const activityPatch = Object.fromEntries(ADMIN_FIELDS.map(([key]) => [key, draft[key] ?? null]))
+      const result = await api('/rest/v1/rpc/sat_admin_move_activity', {
+        method: 'POST',
+        body: JSON.stringify({
+          p_source_period: `${String(row.period || `${adminPeriod}-01`).slice(0, 7)}-01`,
+          p_destination_period: `${targetPeriod}-01`,
+          p_delegation: row.delegation,
+          p_activity_id: String(activity.id),
+          p_expected_source_updated_at: row.updated_at,
+          p_expected_destination_updated_at: destination?.updated_at || null,
+          p_activity_patch: activityPatch
+        })
+      }, session.accessToken)
+      setAdminPeriod(targetPeriod)
+      toast(result?.destination_created
+        ? `Capacitación movida a ${periodLabel(targetPeriod)}. Se creó un plan BORRADOR para ${row.delegation}.`
+        : `Capacitación movida a ${periodLabel(targetPeriod)}. El plan destino conservó su estado.`)
+      return true
+    } catch (error) {
+      const conflict = error.code === '40001' || error.status === 409
+      toast(conflict
+        ? `No se movió la capacitación porque cambió uno de los planes. Actualizá la vista y volvé a intentarlo. (${error.message})`
+        : `No se pudo cambiar de mes: ${error.message}`)
+      return false
+    }
   }
   function isCentralTraining(activity) { return String(activity?.trainingProvider || '').trim().toUpperCase() === 'INTUR CENTRAL' }
   function facilitatorKey(value) {
@@ -1663,29 +1724,77 @@
     const editor = document.createElement('div'); editor.className = 'admin-editor'
     const draft = item ? clone(item) : { ...blankActivity(), date: `${rowPeriod}-02`, draft: false }
     const grid = document.createElement('div'); grid.className = 'activity-grid'
+    let targetPeriod = rowPeriod
+    let dateInput = null
     ADMIN_FIELDS.forEach(([key, title, kind, choices]) => {
       let input
       if (kind === 'select') { input = selectControl(choices, draft[key]); if (draft[key] && !choices.includes(draft[key])) input.add(new Option(draft[key], draft[key])) }
       else if (kind === 'textarea') { input = document.createElement('textarea'); input.value = draft[key] || '' }
-      else { input = inputControl(draft[key], kind); if (key === 'date') { input.min = `${rowPeriod}-01`; input.max = periodEnd }; if (kind === 'number') input.min = '0' }
+      else {
+        input = inputControl(draft[key], kind)
+        if (key === 'date') { dateInput = input; input.min = `${rowPeriod}-01`; input.max = periodEnd }
+        if (kind === 'number') input.min = '0'
+      }
       input.oninput = () => { draft[key] = kind === 'number' ? Number(input.value) : input.value }
       grid.append(label(title, input, '', key === 'observations' ? 'full' : ['topic', 'location', 'participatingInstitutions', 'additionalDates'].includes(key) ? 'wide' : ''))
     })
+    if (item) {
+      const monthInput = document.createElement('input'); monthInput.type = 'month'; monthInput.value = rowPeriod
+      const monthField = label('Mes de la capacitación', monthInput, 'Para cambiarla de mes, elegí también la fecha principal nueva.', 'wide')
+      const moveNote = text('p', '', 'admin-move-note full'); moveNote.hidden = true
+      moveNote.setAttribute('role', 'status'); moveNote.setAttribute('aria-live', 'polite')
+      monthInput.onchange = () => {
+        const previousPeriod = targetPeriod
+        const selectedPeriod = monthInput.value
+        if (!/^\d{4}-\d{2}$/.test(selectedPeriod)) { monthInput.value = targetPeriod; return }
+        targetPeriod = selectedPeriod
+        const [year, month] = targetPeriod.split('-').map(Number)
+        dateInput.min = `${targetPeriod}-01`
+        dateInput.max = `${targetPeriod}-${String(new Date(year, month, 0).getDate()).padStart(2, '0')}`
+        if (targetPeriod !== rowPeriod && !isDateInPeriod(draft.date, targetPeriod)) {
+          draft.date = ''; dateInput.value = ''
+        } else if (targetPeriod === rowPeriod && previousPeriod !== rowPeriod && !isDateInPeriod(draft.date, rowPeriod) && isDateInPeriod(item.date, rowPeriod)) {
+          draft.date = item.date; dateInput.value = item.date
+        }
+        moveNote.hidden = targetPeriod === rowPeriod
+        moveNote.textContent = targetPeriod === rowPeriod
+          ? ''
+          : `Cambio pendiente: indicá una fecha principal de ${periodLabel(targetPeriod)}. Se conservarán el estado y los demás datos de la capacitación.`
+      }
+      grid.prepend(monthField)
+      grid.append(moveNote)
+    }
     const buttons = document.createElement('div'); buttons.className = 'admin-toolbar'
     const saveLabel = item ? 'Guardar cambios' : 'Agregar capacitación al plan'
-    buttons.append(adminButton(saveLabel, async () => {
-      const required = ['activityType','topic','date','startTime','endTime','municipality','location','modality','trainingProvider','participatingInstitutions','responsible']
-      if (required.some(key => !String(draft[key] || '').trim()) || !isDateInPeriod(draft.date, rowPeriod) || Number(draft.projectedParticipants) <= 0 || (draft.trainingProvider === 'INTUR CENTRAL' && !String(draft.ddtFacilitator || '').trim())) { toast(`Completá todos los campos obligatorios; la fecha debe corresponder a ${periodLabel(rowPeriod).toLocaleLowerCase('es-NI')}.`); return }
-      const activities = clone(row.activities || [])
-      if (item) activities[index] = draft
-      else {
-        draft.id = makeId(); draft.draft = false; draft.status = 'PROGRAMADA'; draft.addedByAdmin = true; draft.addedAt = now()
-        const session = getAdminSession(); draft.addedBy = session ? adminEmailFromToken(session.accessToken) || CONFIG.adminEmail || 'Administrador DDT' : 'Administrador DDT'
-        activities.push(draft)
+    const saveButton = adminButton(saveLabel, async () => {
+      saveButton.disabled = true
+      saveButton.textContent = item && targetPeriod !== rowPeriod ? 'Moviendo capacitación…' : 'Guardando…'
+      try {
+        const required = ['activityType','topic','date','startTime','endTime','municipality','location','modality','trainingProvider','participatingInstitutions','responsible']
+        if (required.some(key => !String(draft[key] || '').trim()) || !isDateInPeriod(draft.date, targetPeriod) || Number(draft.projectedParticipants) <= 0 || (draft.trainingProvider === 'INTUR CENTRAL' && !String(draft.ddtFacilitator || '').trim())) { toast(`Completá todos los campos obligatorios; la fecha debe corresponder a ${periodLabel(targetPeriod).toLocaleLowerCase('es-NI')}.`); return }
+        if (item && targetPeriod !== rowPeriod) {
+          const moved = await moveAdminActivity(row, item, draft, targetPeriod)
+          if (!moved) return
+          editor.remove(); if (openButton) openButton.disabled = false
+          const session = getAdminSession()
+          if (session) await showAdmin(session.accessToken)
+          return
+        }
+        const activities = clone(row.activities || [])
+        if (item) activities[index] = draft
+        else {
+          draft.id = makeId(); draft.draft = false; draft.status = 'PROGRAMADA'; draft.addedByAdmin = true; draft.addedAt = now()
+          const session = getAdminSession(); draft.addedBy = session ? adminEmailFromToken(session.accessToken) || CONFIG.adminEmail || 'Administrador DDT' : 'Administrador DDT'
+          activities.push(draft)
+        }
+        const saved = await saveAdminRow(row, { activities }, item ? 'Capacitación actualizada en Supabase.' : `Capacitación agregada al plan de ${row.delegation} en Supabase.`)
+        if (saved) renderAdmin(row.id)
+      } finally {
+        saveButton.disabled = false
+        saveButton.textContent = saveLabel
       }
-      const saved = await saveAdminRow(row, { activities }, item ? 'Capacitación actualizada en Supabase.' : `Capacitación agregada al plan de ${row.delegation} en Supabase.`)
-      if (saved) renderAdmin(row.id)
-    }, 'button secondary'), adminButton('Cancelar', () => { editor.remove(); if (openButton) openButton.disabled = false }))
+    }, 'button secondary')
+    buttons.append(saveButton, adminButton('Cancelar', () => { editor.remove(); if (openButton) openButton.disabled = false }))
     editor.append(grid, buttons); card.append(editor)
     if (openButton) openButton.disabled = true
   }
@@ -1774,6 +1883,10 @@
         if (cancelledItem) {
           fieldGrid.append(adminField('Fecha de cancelación', formatDateTime(item.cancelledAt)), adminField('Cancelada por', item.cancelledBy || item.cancelledByRole))
           const reason = text('div', `Motivo: ${item.cancellationReason || 'No indicado'}`, 'cancelled-reason'); fieldGrid.append(reason)
+        }
+        if (Array.isArray(item.moveHistory) && item.moveHistory.length) {
+          const history = item.moveHistory.map(move => `${periodLabel(move.fromPeriod)} → ${periodLabel(move.toPeriod)} · ${formatDateTime(move.movedAt)} · ${move.movedBy || 'Administrador DDT'}`).join(' | ')
+          fieldGrid.append(adminField('Historial de traslados', history))
         }
         const actions = document.createElement('div'); actions.className = 'admin-toolbar'
         if (!cancelledItem) actions.append(adminButton('Editar capacitación', event => buildAdminEditor(row, card, item, index, event.currentTarget), 'button secondary'), adminButton('Cancelar capacitación', () => openCancellation(row, item, 'admin'), 'button admin-danger'))

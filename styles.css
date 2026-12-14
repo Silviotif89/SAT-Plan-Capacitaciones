@@ -12,6 +12,7 @@
 .admin-toolbar label{min-width:180px}
 .admin-danger{border:1px solid #f6bac8;color:#9e2044;background:#fff1f4}
 .admin-editor{background:#eef6ff;padding:15px;border-radius:12px;margin-top:15px;border:1px solid #b6d6f0}
+.admin-move-note{margin:0;padding:10px 12px;border:1px solid #e4c879;border-radius:9px;background:#fff9e8;color:#69521c;font-size:.8rem;line-height:1.45}
 @media(max-width:750px){.admin-all-fields{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:500px){.admin-all-fields{grid-template-columns:1fr}}
 

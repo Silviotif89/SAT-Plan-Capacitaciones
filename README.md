@@ -26,7 +26,13 @@ Una capacitación ya registrada puede cancelarse desde el plan territorial o des
 
 Las capacitaciones canceladas (y los borradores de actividad) no se incluyen en los conteos vigentes ni en las exportaciones oficiales Word/Excel. El Administrador también puede agregar una capacitación al plan existente de una delegación sin reemplazar las demás actividades. Las escrituras usan comparación de `updated_at`; si otra persona actualiza el plan al mismo tiempo, la operación se rechaza y se solicita actualizar antes de reintentar.
 
-No se requiere cambio de esquema ni ejecutar una migración en Supabase: estos metadatos viven dentro del campo `activities` JSONB y las reglas RLS existentes siguen limitando el acceso a cada fila.
+### Cambiar una capacitación de mes
+
+Desde **Acceso Admin**, al editar una capacitación, se puede elegir otro mes y una fecha principal de ese mes. La confirmación explica si ya existe un plan destino o si se creará uno en estado `BORRADOR`. El traslado conserva los demás datos y el estado de la actividad, los estados de los planes que ya existen y las otras actividades. El historial del traslado queda guardado en la capacitación. Si uno de los planes cambió en paralelo, no se escribe ningún cambio y se solicita actualizar el informe.
+
+El traslado requiere la función transaccional `sat_admin_move_activity` de `supabase/migrations/20261214000000_sat_admin_move_activity.sql`. La función comprueba el rol administrativo DDT, valida la fecha, compara `updated_at` de origen y destino y aplica ambos cambios de forma atómica. Los usuarios normales no reciben permiso para ejecutarla.
+
+Las cancelaciones y sus metadatos no requieren cambio de esquema: viven dentro de `activities` JSONB y las reglas RLS existentes siguen limitando el acceso a cada fila.
 
 ## Guardado en línea configurado
 
