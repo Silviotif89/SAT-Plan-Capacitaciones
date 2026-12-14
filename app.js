@@ -966,6 +966,7 @@
     $('ddtActivityTotal').textContent = activities.length.toLocaleString('es-NI')
     $('ddtParticipantTotal').textContent = activities.reduce((sum, activity) => sum + (Number(activity.projectedParticipants) > 0 ? Number(activity.projectedParticipants) : 0), 0).toLocaleString('es-NI')
     $('downloadDdtWord').disabled = isEmpty
+    $('downloadDdtExcel').disabled = isEmpty
     const groups = new Map()
     activities.forEach(activity => { const list = groups.get(activity.date) || []; list.push(activity); groups.set(activity.date, list) })
     groups.forEach((items, date) => {
@@ -997,7 +998,7 @@
     $('ddtEmpty').textContent = `No hay capacitaciones asignadas a INTUR CENTRAL para ${periodLabel(adminPeriod).toLocaleLowerCase('es-NI')}.`
     ddtActivities = []
     $('ddtLoading').hidden = false; $('ddtError').hidden = true; $('ddtSummary').hidden = true; $('ddtEmpty').hidden = true
-    $('ddtActivityGroups').replaceChildren(); $('downloadDdtWord').disabled = true
+    $('ddtActivityGroups').replaceChildren(); $('downloadDdtWord').disabled = true; $('downloadDdtExcel').disabled = true
     try {
       renderDdtActivities(await loadDdtActivities(adminPeriod))
     } catch (error) {
@@ -1005,19 +1006,21 @@
       $('ddtError').hidden = false
     } finally { $('ddtLoading').hidden = true }
   }
-  async function downloadDdtPlan(button) {
-    const exporter = window.SATPlanExports?.ddtWord
+  async function downloadDdtPlan(button, format) {
+    const exporter = window.SATPlanExports?.[format === 'Excel' ? 'ddtExcel' : 'ddtWord']
+    const period = adminPeriod
     const originalLabel = button.textContent
     try {
       button.disabled = true; button.textContent = 'Actualizando datos…'
-      const latest = await loadDdtActivities(adminPeriod)
+      const latest = await loadDdtActivities(period)
+      if (period !== adminPeriod) return
       renderDdtActivities(latest)
-      if (!latest.length) { toast(`No hay capacitaciones asignadas a INTUR CENTRAL para ${periodLabel(adminPeriod).toLocaleLowerCase('es-NI')}.`); return }
-      if (!exporter) throw new Error('No se pudo cargar el generador de Word. Actualizá la página e intentá nuevamente.')
-      button.disabled = true; button.textContent = 'Generando Word…'
-      await exporter(latest, adminPeriod)
-      toast('Plan DDT de noviembre 2026 descargado.')
-    } catch (error) { toast(`No se pudo generar el Plan DDT: ${error.message}`) }
+      if (!latest.length) { toast(`No hay capacitaciones asignadas a INTUR CENTRAL para ${periodLabel(period).toLocaleLowerCase('es-NI')}.`); return }
+      if (!exporter) throw new Error(`No se pudo cargar el generador de ${format}. Actualizá la página e intentá nuevamente.`)
+      button.disabled = true; button.textContent = `Generando ${format}…`
+      await exporter(latest, period)
+      toast(`Plan DDT de ${periodLabel(period).toLocaleLowerCase('es-NI')} descargado en ${format}.`)
+    } catch (error) { toast(`No se pudo generar el Plan DDT en ${format}: ${error.message}`) }
     finally { button.textContent = originalLabel; button.disabled = ddtActivities.length === 0 }
   }
   async function exportPlan(format, sourcePlan, button) {
@@ -1956,7 +1959,8 @@
     $('assignDdtStaff').onclick = openAssignmentDialog
     $('adminPlanDdt').onclick = openPlanDdt
     $('ddtBack').onclick = () => { $('planDdtView').hidden = true; $('adminDashboard').hidden = false }
-    $('downloadDdtWord').onclick = event => downloadDdtPlan(event.currentTarget)
+    $('downloadDdtWord').onclick = event => downloadDdtPlan(event.currentTarget, 'Word')
+    $('downloadDdtExcel').onclick = event => downloadDdtPlan(event.currentTarget, 'Excel')
     $('adminLogout').onclick = () => { $('satPasswordRevealDialog').close(); sessionStorage.removeItem(ADMIN_SESSION_KEY); $('adminView').hidden = true; $('delegateView').hidden = true; $('satAccountsLink').hidden = true; $('satAccounts').hidden = true; $('satAccountsMessage').textContent = ''; $('satDelegationAccess').hidden = false; $('headerDelegationName').textContent = 'Sin sesión'; $('selectedPeriodLabel').hidden = false; toast('Sesión administrativa cerrada.') }
     setupDelegationPeriodPicker()
     setupAdminPeriodPicker()
