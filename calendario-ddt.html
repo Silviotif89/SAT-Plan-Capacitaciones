@@ -8,30 +8,30 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'unsafe-inline'; connect-src https://ajfpbugjnlplrqlzlpyo.supabase.co; base-uri 'none'; form-action 'none'">
 <title>Calendario de capacitaciones · INTUR Central</title>
 <style>
-:root{font:16px/1.5 system-ui,sans-serif;color:#172839;background:#f1f5fa}
+:root{font:clamp(16px, .55vw + 10px, 24px)/1.5 system-ui,sans-serif;color:#172839;background:#f1f5fa}
 *{box-sizing:border-box}
 body{margin:0}
-.hero{padding:2rem max(1rem,calc((100% - 1340px)/2));background:#102d50;color:#fff;border-bottom:4px solid #277eaf}
+.hero{padding:1.35rem max(clamp(1rem, 2vw, 2.5rem),calc((100% - 2800px)/2 + 2.5rem));background:#102d50;color:#fff;border-bottom:4px solid #277eaf}
 .eyebrow{margin:0;color:#c0d9f3;font-size:.78rem;letter-spacing:.14em;font-weight:700}
 h1{font-size:clamp(1.55rem,4vw,2.4rem);line-height:1.14;margin:.5rem 0}
 .subtitle{margin:.45rem 0 0;color:#d9e7f6}
-main{max-width:1372px;margin:auto;padding:1rem}
+main{width:100%;max-width:2800px;margin:auto;padding:1rem clamp(1rem, 2vw, 2.5rem)}
 .controls{display:flex;justify-content:space-between;align-items:baseline;gap:.8rem 1.5rem;flex-wrap:wrap;margin:.1rem 0}
 h2{margin:0;font-size:1.45rem}
 select{background:#fff;color:inherit;border:1px solid #a6b8cd;border-radius:.5rem;padding:.5rem;font:inherit;max-width:100%}
 label{display:flex;align-items:center;gap:.6rem;flex-wrap:wrap}
 ul{list-style:none;padding:0}
 #legend{display:flex;flex-wrap:wrap;gap:.45rem;margin:.8rem 0 1rem}
-#legend li{border:1px solid #cbd7e4;border-left:.34rem solid var(--accent);background:var(--tint);border-radius:.35rem;padding:.24rem .55rem;font-size:.84rem}
+#legend li{border:1px solid #cbd7e4;border-left:.34rem solid var(--accent);background:var(--tint);border-radius:.35rem;padding:.24rem .55rem;font-size:.92rem}
 .grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:1px;background:#d4dfec;border:1px solid #d4dfec;border-radius:.75rem;overflow:hidden}
-.weekday{background:#173b64;text-align:center;color:white;padding:.48rem;font-size:.86rem;font-weight:650}
-.day{background:#fff;min-height:7.15rem;padding:.42rem;min-width:0}
+.weekday{background:#173b64;text-align:center;color:white;padding:.48rem;font-size:.98rem;font-weight:650}
+.day{background:#fff;min-height:4.65rem;padding:.5rem;min-width:0}
 .pad,.weekend{background:#f5f8fc}
-.day h3{font-size:.8rem;color:#3c536d;margin:0 0 .42rem}
+.day h3{font-size:.95rem;color:#3c536d;margin:0 0 .42rem}
 .long-date{display:none}
 .event{margin:.32rem 0 0;padding:.47rem .5rem;background:var(--tint);border-inline-start:.3rem solid var(--accent);border-radius:.35rem;overflow-wrap:anywhere}
-.event h4{margin:0;font-size:.83rem;line-height:1.33}
-.event p{margin:.28rem 0 0;font-size:.78rem;line-height:1.33}
+.event h4{margin:0;font-size:1.04rem;line-height:1.33}
+.event p{margin:.28rem 0 0;font-size:.94rem;line-height:1.33}
 .person{font-weight:700}
 .meta{color:#34485e}
 #status{min-height:1.5rem;font-size:.88rem;color:#34485e}
@@ -39,7 +39,7 @@ ul{list-style:none;padding:0}
 @media(max-width:850px){
 .hero{padding:1.5rem 1rem}.grid{display:block;background:transparent;border:0;overflow:visible}
 .weekday,.pad,.day.empty{display:none}.day{min-height:0;border:1px solid #d4dfec;border-radius:.6rem;margin:.65rem 0;padding:.6rem}
-.short-date{display:none}.long-date{display:inline}.day h3,.event h4{font-size:.98rem}.event p{font-size:.9rem}
+.short-date{display:none}.long-date{display:inline}.day h3,.event h4{font-size:1.05rem}.event p{font-size:.96rem}
 }
 @media print{body{background:white}.hero{background:white;color:black;padding:0}.eyebrow,.subtitle{color:black}select,label{display:none}.event{break-inside:avoid}}
 </style>
