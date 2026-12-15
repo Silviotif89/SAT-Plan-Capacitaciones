@@ -1590,6 +1590,26 @@
     }
     const heading = document.createElement('div'); heading.className = 'assignment-calendar-heading'
     heading.append(text('strong', periodLabel(period)), text('small', `${assignments.length} capacitación${assignments.length === 1 ? '' : 'es'} de INTUR CENTRAL por asignar o revisar.`))
+    const share = adminButton('Copiar enlace de consulta', async () => {
+      const session = getAdminSession()
+      if (!session) { toast('Iniciá sesión como administrador para generar el enlace.'); return }
+      share.disabled = true
+      try {
+        const token = await api('/rest/v1/rpc/sat_ddt_calendar_issue', { method: 'POST', body: JSON.stringify({ p_period: period + '-01' }) }, session.accessToken)
+        if (!/^[a-f0-9]{64}$/.test(token)) throw new Error('No se recibió un enlace válido.')
+        const url = new URL('calendario-ddt.html', location.href)
+        url.hash = token
+        try {
+          await navigator.clipboard.writeText(url.href)
+          toast('Enlace de ' + periodLabel(period) + ' copiado. Solo permite consultar.')
+        } catch (_) {
+          window.prompt('Copiá el enlace de consulta de ' + periodLabel(period) + ':', url.href)
+        }
+      } catch (_) {
+        toast('No se pudo generar el enlace de consulta. Revisá la conexión o volvé a iniciar sesión.')
+      } finally { share.disabled = false }
+    }, 'button secondary')
+    heading.append(share)
     const inPeriod = entry => isDateInPeriod(entry.activity.date, period)
     const assignedCount = Object.fromEntries(DDT_FACILITATORS.map(person => [facilitatorKey(person), 0]))
     assignments.filter(inPeriod).forEach(entry => {
