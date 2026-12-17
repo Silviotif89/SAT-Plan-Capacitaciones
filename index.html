@@ -13,6 +13,7 @@
   <title>Plan de Capacitaciones</title>
   <link rel="stylesheet" href="styles.css?v=20261214-ddt-excel-v1">
   <link rel="stylesheet" href="delegation-reports.css?v=2027-2">
+  <link rel="stylesheet" href="participant-rosters.css?v=2027-1">
 </head>
 <body>
   <div class="app-shell">
@@ -22,6 +23,7 @@
         <a href="#pageHeading"><span aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1z"/><path d="M9 21v-7h6v7"/></svg></span> Inicio</a>
         <a class="active" href="#delegateView" aria-current="page"><span aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="3" width="14" height="18" rx="2"/><path d="M9 8h6M9 12h6M9 16h4"/></svg></span> Registro del plan</a>
         <a id="satReportsLink" href="#delegationReports" hidden><span aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M4 4v16h16M8 15v-4m5 4V8m5 7V5"/></svg></span> Reportes</a>
+        <a id="satRosterLink" href="#satParticipantRoster" hidden><span aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><ellipse cx="12" cy="6" rx="8" ry="3"/><path d="M4 6v12c0 4 16 4 16 0V6M4 12c0 4 16 4 16 0"/></svg></span> Base de datos</a>
         <a id="satAccountsLink" href="#satAccounts" hidden><span aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8ZM22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/></svg></span> Usuarios y Contraseñas</a>
         <a href="#help"><span aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M9.5 9a2.5 2.5 0 0 1 5 0c0 1.7-2.5 2.1-2.5 4M12 17h.01"/></svg></span> Ayuda</a>
       </nav>
@@ -140,6 +142,32 @@
         <label id="satReportMonthControl"><span id="satReportMonthLabel">Mes del reporte</span> <select id="satReportMonth" aria-labelledby="satReportMonthLabel"></select></label>
       </div>
       <div id="satReportBody" aria-live="polite" aria-busy="false"></div>
+    </section>
+    <section id="satParticipantRoster" class="sat-roster" hidden aria-labelledby="satRosterTitle">
+      <header class="sat-roster-header">
+        <div><span>INTUR · Registro de participantes · 2027</span><h1 id="satRosterTitle" tabindex="-1">Base de datos</h1><p id="satRosterSubtitle">Elegí el mes y una capacitación de tu Plan.</p></div>
+        <button id="satRosterBack" type="button">Volver al Plan</button>
+      </header>
+      <div class="sat-roster-controls">
+        <label>Mes de registro<select id="satRosterMonth"></select></label>
+        <label>Capacitación<select id="satRosterEvent"></select></label>
+        <button id="satRosterExport" type="button">Descargar base de datos 2027</button>
+      </div>
+      <section class="sat-roster-card">
+        <h2>Lista de participantes</h2>
+        <p id="satRosterDetails">Seleccioná una capacitación para abrir su lista.</p>
+        <p>Escribí los datos en la tabla. Las filas en blanco no se guardan.</p>
+        <p id="satRosterStatus" aria-live="polite" role="status"></p>
+        <div id="satRosterEditor" hidden>
+          <div class="sat-roster-actions">
+            <button id="satRosterMore" type="button">Abrir 25 filas más</button>
+            <button class="sat-roster-primary" id="satRosterSave" type="button">Guardar participantes</button>
+          </div>
+          <div class="sat-roster-scroll" tabindex="0" aria-label="Tabla de participantes">
+            <table aria-label="Participantes de la capacitación"><thead><tr><th scope="col">N°</th><th scope="col">Nombres y apellidos</th><th scope="col">N° de cédula</th><th scope="col">Sexo</th><th scope="col">Empresa</th><th scope="col">Cargo</th><th scope="col">Teléfono</th></tr></thead><tbody id="satRosterRows"></tbody></table>
+          </div>
+        </div>
+      </section>
     </section>
     <section id="adminView" class="admin-view" hidden>
       <div id="adminDashboard">
@@ -272,6 +300,7 @@
   <script src="vendor/xlsx-js-style.min.js"></script>
   <script src="vendor/pizzip.min.js"></script>
   <script src="plan-export.js?v=20261214-ddt-excel-v1"></script>
-  <script src="app.js?v=2027-delegation-reports-2"></script>
+  <script src="participant-rosters.js?v=2027-1"></script>
+  <script src="app.js?v=2027-participant-rosters-1"></script>
 </body>
 </html>

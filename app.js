@@ -42,6 +42,7 @@
   const periodMonths = 'Enero Febrero Marzo Abril Mayo Junio Julio Agosto Septiembre Octubre Noviembre Diciembre'.split(' ')
   let adminPeriod = '2026-11'
   let adminRequest = 0
+  let participantRoster = null
   let delegationSession = null
   let delegationRefreshPromise = null
   let delegationRefreshSession = null
@@ -1097,6 +1098,7 @@
     }, token)
     function showForcedPasswordChange(account) {
       clearSatReport()
+      participantRoster?.reset()
       delegationAccount = account
       delegationSession = session
       $('headerDelegationName').textContent = displayDelegationName(account.delegation)
@@ -1109,6 +1111,7 @@
       message.textContent = 'Cambiá la contraseña temporal para continuar.'
     }
     async function showAccount() {
+      participantRoster?.reset()
       const [account] = await rpc('sat_my_account', session.access_token)
       if (!account) throw new Error('Acceso de delegación deshabilitado.')
       delegationAccount = account
@@ -1125,6 +1128,7 @@
       $('satDelegationAccess').hidden = true
       $('delegateView').hidden = false
       $('satReportsLink').hidden = false
+      participantRoster?.updateAccess()
       sessionActions.append(changeButton, logout)
       sessionActions.hidden = false
       $('region').value = regionFor(account.delegation)
@@ -1180,6 +1184,7 @@
       const token = session?.access_token
       session = null
       clearSatReport()
+      participantRoster?.reset()
       delegationSession = null; delegationAccount = null; selectedPlanPeriod = '2026-11'; delegationCanEdit = false
       $('delegationPeriod').value = selectedPlanPeriod
       $('selectedPeriodLabel').hidden = false
@@ -1459,6 +1464,7 @@
 
   async function showAdmin(token) {
     clearSatReport()
+    participantRoster?.reset()
     $('headerDelegationName').textContent = 'Consola DDT'
     $('selectedPeriodLabel').hidden = false
     $('satAccountsLink').hidden = false
@@ -1938,7 +1944,17 @@
     $('helpClose').onclick = () => $('helpDialog').close()
     document.querySelectorAll('.sidebar nav a').forEach(link => {
       link.addEventListener('click', event => {
-        if (link.id === 'satReportsLink') {
+        if (link.id !== 'satRosterLink' && link.getAttribute('href') !== '#help' && participantRoster?.isOpen()) {
+          if (!participantRoster.close()) { event.preventDefault(); return }
+          if (reportCanOpen()) $('delegateView').hidden = false
+        }
+        if (link.id === 'satRosterLink') {
+          event.preventDefault()
+          if (!participantRoster || !reportCanOpen()) return
+          $('delegateView').hidden = true
+          $('delegationReports').hidden = true
+          participantRoster.open()
+        } else if (link.id === 'satReportsLink') {
           event.preventDefault()
           if (!reportCanOpen()) return
           openSatReport()
@@ -1953,7 +1969,7 @@
             $('delegateView').hidden = false
           }
         }
-        if (link.id !== 'satReportsLink' && link.id !== 'satAccountsLink' && document.querySelector(link.getAttribute('href'))?.closest('[hidden]')) {
+        if (link.id !== 'satRosterLink' && link.id !== 'satReportsLink' && link.id !== 'satAccountsLink' && document.querySelector(link.getAttribute('href'))?.closest('[hidden]')) {
           event.preventDefault()
           const destination = !$('satDelegationAccess').hidden ? $('satDelegationAccess') : $('adminView')
           destination.scrollIntoView({ behavior: 'smooth', block: 'start' })
@@ -1988,7 +2004,7 @@
     }
     $('downloadWord').onclick = event => exportPlan('word', plan(), event.currentTarget)
     $('downloadExcel').onclick = event => exportPlan('excel', plan(), event.currentTarget)
-    $('adminAccess').onclick = async () => { const session = getAdminSession(); if (session) await showAdmin(session.accessToken); else $('adminDialog').showModal() }
+    $('adminAccess').onclick = async () => { if (participantRoster?.isOpen() && !participantRoster.close()) return; if (reportCanOpen()) $('delegateView').hidden = false; const session = getAdminSession(); if (session) await showAdmin(session.accessToken); else $('adminDialog').showModal() }
     $('adminResetMonth').onclick = requestAdminMonthReset
     $('confirmAdminResetMonth').onclick = confirmAdminMonthReset
     $('adminLoginForm').onsubmit = adminLogin
@@ -2173,5 +2189,6 @@
     $('satReportRefresh').onclick=()=>void loadSatReport()
   }
 
+  participantRoster = window.createSatParticipantRoster?.({canUse: reportCanOpen, getSession: () => delegationSession, delegation: () => delegationAccount?.delegation, defaultMonth: () => /^2027-(0[1-9]|1[0-2])$/.test(selectedPlanPeriod) ? Number(selectedPlanPeriod.slice(-2)) : 1, rpc: (name, body, token) => api('/rest/v1/rpc/'+name,{method:'POST',body:JSON.stringify(body)},token)})
   connectionBanner(); setupSelectors(); bindSatReport(); bindEvents(); ensureSelectedPlan(); renderPlan()
 })()

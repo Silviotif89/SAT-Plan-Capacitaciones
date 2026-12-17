@@ -1,0 +1,24 @@
+#satRosterLink[hidden],#satParticipantRoster[hidden],#satRosterEditor[hidden]{display:none!important}
+.sat-roster{max-width:1460px;margin:0 auto;color:#132d4a}
+.sat-roster-header{display:flex;justify-content:space-between;align-items:center;gap:1rem;background:linear-gradient(135deg,#102c49,#155678);color:white;padding:clamp(18px,4vw,34px);border-radius:18px}
+.sat-roster-header span{color:#a7e5fb;letter-spacing:.1em;font-size:.75rem;font-weight:800;text-transform:uppercase}
+.sat-roster-header h1{color:white;margin:.35rem 0;font-size:clamp(1.8rem,4vw,2.8rem)}.sat-roster-header p{margin:.35rem 0;color:#deedf6}
+.sat-roster-controls{display:grid;grid-template-columns:minmax(155px,.6fr) minmax(230px,1.5fr) auto;gap:.65rem;align-items:end;margin:1rem 0}
+.sat-roster-controls label{display:grid;gap:.25rem;color:#405e78;font-weight:750;font-size:.84rem;min-width:0}
+.sat-roster button,.sat-roster select,.sat-roster input{font:inherit;padding:.55rem;border-radius:8px;border:1px solid #a9c6db;background:#fff;color:#173a5b;min-width:0}
+.sat-roster button,.sat-roster-controls select{font-weight:750}.sat-roster-controls select{width:100%;text-overflow:ellipsis}.sat-roster button{cursor:pointer}.sat-roster button:disabled{cursor:not-allowed;opacity:.55}
+.sat-roster button:focus-visible,.sat-roster select:focus-visible,.sat-roster input:focus-visible{outline:2px solid #0679ab;outline-offset:2px}
+.sat-roster button.sat-roster-primary{background:#126395;border-color:#126395;color:#fff}
+.sat-roster-card{background:#fff;border:1px solid #d4e7f5;border-radius:14px;padding:clamp(.8rem,2vw,1.2rem)}
+.sat-roster-card h2{margin:.15rem 0}.sat-roster-card p{margin:.4rem 0;color:#48647c}.sat-roster-card [role=status]{min-height:1.25em}.sat-roster-card [role=status][data-error=true]{color:#862532;font-weight:800}
+.sat-roster-actions{display:flex;flex-wrap:wrap;justify-content:space-between;gap:.55rem;margin:.65rem 0}
+.sat-roster-scroll{max-height:52vh;min-height:10rem;overflow:auto;border:1px solid #d1e4f3;border-radius:.7rem}
+.sat-roster-scroll table{border-collapse:separate;border-spacing:0;width:100%;min-width:920px;text-align:left;font-size:.88rem}
+.sat-roster-scroll th{position:sticky;top:0;z-index:1;background:#eaf4fb;color:#204b70;padding:.55rem .37rem;white-space:nowrap}
+.sat-roster-scroll td{padding:.28rem .36rem;border-bottom:1px solid #e6eff7}
+.sat-roster-scroll td>input{width:100%;min-width:95px;padding:.38rem}.sat-roster-scroll td:nth-child(2)>input{min-width:180px}
+.sat-roster-sex{display:flex;align-items:center;gap:.26rem;white-space:nowrap}.sat-roster-sex label{display:flex;align-items:center;gap:.16rem;padding:.28rem .31rem;border:1px solid #b8d3e6;border-radius:.36rem;cursor:pointer;font-size:.75rem}
+.sat-roster-sex label:has(input:checked){background:#e1f1ff;border-color:#28779e;color:#143d62}.sat-roster-sex input{width:1rem;height:1rem;margin:0;accent-color:#126395}
+.sat-roster-scroll tr[data-error=true]{background:#fff0f0}
+@media(max-width:760px){.sat-roster-controls{grid-template-columns:1fr 1fr}.sat-roster-controls button{grid-column:1/-1;justify-self:start}}
+@media(max-width:460px){.sat-roster-header{align-items:flex-start;flex-direction:column}.sat-roster-controls{grid-template-columns:1fr}}
