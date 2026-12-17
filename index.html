@@ -12,6 +12,7 @@
   <meta name="twitter:description" content="Registro institucional del Plan Mensual de Capacitaciones del SAT INTUR.">
   <title>Plan de Capacitaciones</title>
   <link rel="stylesheet" href="styles.css?v=20261214-ddt-excel-v1">
+  <link rel="stylesheet" href="delegation-reports.css?v=2027-1">
 </head>
 <body>
   <div class="app-shell">
@@ -20,6 +21,7 @@
       <nav>
         <a href="#pageHeading"><span aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1z"/><path d="M9 21v-7h6v7"/></svg></span> Inicio</a>
         <a class="active" href="#delegateView" aria-current="page"><span aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="3" width="14" height="18" rx="2"/><path d="M9 8h6M9 12h6M9 16h4"/></svg></span> Registro del plan</a>
+        <a id="satReportsLink" href="#delegationReports" hidden><span aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M4 4v16h16M8 15v-4m5 4V8m5 7V5"/></svg></span> Reportes</a>
         <a id="satAccountsLink" href="#satAccounts" hidden><span aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8ZM22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/></svg></span> Usuarios y Contraseñas</a>
         <a href="#help"><span aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M9.5 9a2.5 2.5 0 0 1 5 0c0 1.7-2.5 2.1-2.5 4M12 17h.01"/></svg></span> Ayuda</a>
       </nav>
@@ -128,6 +130,17 @@
       <form method="dialog"><h2 id="submitConfirmTitle">¿Enviar este plan a la DDT?</h2><p id="submitConfirmSummary"></p><p id="submitConfirmHelp">El plan quedará guardado en Supabase con estado Enviado y visible en Acceso Admin.</p><div class="dialog-actions"><button class="button ghost" value="cancel">Volver al plan</button><button class="button primary" id="confirmSubmitPlan" type="button">Sí, enviar el plan</button></div></form>
     </dialog>
 
+    <section id="delegationReports" class="sat-reports" hidden aria-labelledby="satReportTitle">
+      <header class="sat-r-head">
+        <div><span>INTUR · Seguimiento territorial · 2027</span><h1 id="satReportTitle" tabindex="-1">Reportes</h1><p>Programación y resultados de tu delegación, sincronizados con SAT Central.</p></div>
+        <button type="button" id="satReportRefresh">Actualizar</button>
+      </header>
+      <div class="sat-r-controls">
+        <div role="group" aria-label="Vista del reporte"><button id="satReportMonthly" type="button" aria-pressed="true">Mensual</button><button id="satReportAnnual" type="button" aria-pressed="false">Anual</button></div>
+        <label><span id="satReportMonthLabel">Mes</span> <select id="satReportMonth" aria-labelledby="satReportMonthLabel"></select></label>
+      </div>
+      <div id="satReportBody" aria-live="polite" aria-busy="false"></div>
+    </section>
     <section id="adminView" class="admin-view" hidden>
       <div id="adminDashboard">
       <div class="admin-bar"><div><span class="eyebrow dark">Consola administrativa</span><h2 id="adminPeriodHeading">Seguimiento del Plan de Noviembre</h2><div class="admin-period-tools"><div class="period-picker" id="adminPeriodPicker">
@@ -259,6 +272,6 @@
   <script src="vendor/xlsx-js-style.min.js"></script>
   <script src="vendor/pizzip.min.js"></script>
   <script src="plan-export.js?v=20261214-ddt-excel-v1"></script>
-  <script src="app.js?v=20261215-ddt-calendario-v1"></script>
+  <script src="app.js?v=2027-delegation-reports-1"></script>
 </body>
 </html>

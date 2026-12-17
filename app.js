@@ -1096,6 +1096,7 @@
       method: 'POST', body: JSON.stringify(body)
     }, token)
     function showForcedPasswordChange(account) {
+      clearSatReport()
       delegationAccount = account
       delegationSession = session
       $('headerDelegationName').textContent = displayDelegationName(account.delegation)
@@ -1123,6 +1124,7 @@
       message.textContent = account.delegation
       $('satDelegationAccess').hidden = true
       $('delegateView').hidden = false
+      $('satReportsLink').hidden = false
       sessionActions.append(changeButton, logout)
       sessionActions.hidden = false
       $('region').value = regionFor(account.delegation)
@@ -1177,6 +1179,7 @@
     logout.onclick = async () => {
       const token = session?.access_token
       session = null
+      clearSatReport()
       delegationSession = null; delegationAccount = null; selectedPlanPeriod = '2026-11'; delegationCanEdit = false
       $('delegationPeriod').value = selectedPlanPeriod
       $('selectedPeriodLabel').hidden = false
@@ -1455,6 +1458,7 @@
   }
 
   async function showAdmin(token) {
+    clearSatReport()
     $('headerDelegationName').textContent = 'Consola DDT'
     $('selectedPeriodLabel').hidden = false
     $('satAccountsLink').hidden = false
@@ -1934,10 +1938,22 @@
     $('helpClose').onclick = () => $('helpDialog').close()
     document.querySelectorAll('.sidebar nav a').forEach(link => {
       link.addEventListener('click', event => {
-        if (link.getAttribute('href') === '#help') {
+        if (link.id === 'satReportsLink') {
+          event.preventDefault()
+          if (!reportCanOpen()) return
+          openSatReport()
+        } else if (link.getAttribute('href') === '#help') {
           event.preventDefault()
           $('helpDialog').showModal()
-        } else if (link.id !== 'satAccountsLink' && document.querySelector(link.getAttribute('href'))?.closest('[hidden]')) {
+          closeMenu()
+          return
+        } else {
+          if (!$('delegationReports').hidden && reportCanOpen()) {
+            $('delegationReports').hidden = true
+            $('delegateView').hidden = false
+          }
+        }
+        if (link.id !== 'satReportsLink' && link.id !== 'satAccountsLink' && document.querySelector(link.getAttribute('href'))?.closest('[hidden]')) {
           event.preventDefault()
           const destination = !$('satDelegationAccess').hidden ? $('satDelegationAccess') : $('adminView')
           destination.scrollIntoView({ behavior: 'smooth', block: 'start' })
@@ -2004,5 +2020,153 @@
     $('adminDelegationFilter').onchange = renderAdmin; $('adminStatusFilter').onchange = renderAdmin; $('adminSearch').oninput = renderAdmin
     $('adminRefresh').onclick = async () => { const session = getAdminSession(); if (!session) return; await showAdmin(session.accessToken); renderCancelledReport(); toast('Informe actualizado.') }
   }
-  connectionBanner(); setupSelectors(); bindEvents(); ensureSelectedPlan(); renderPlan()
+  const satReportMonthNames = ['Enero','Febrero','Marzo','Abril','Mayo','Junio','Julio','Agosto','Septiembre','Octubre','Noviembre','Diciembre']
+  const satReportNumber = new Intl.NumberFormat('es-NI')
+  const satReportPercent = new Intl.NumberFormat('es-NI',{maximumFractionDigits:1})
+  const satReportTime = new Intl.DateTimeFormat('es-NI',{dateStyle:'short',timeStyle:'short',timeZone:'America/Managua'})
+  const satReportDate = new Intl.DateTimeFormat('es-NI',{day:'numeric',month:'short',timeZone:'UTC'})
+  let satReportState = {session:null,data:null,mode:'month',month:1,request:0}
+  const reportCanOpen = () => Boolean(delegationSession && delegationAccount && !delegationAccount.must_change_password && $('adminView').hidden)
+  function satReportNode(tag, value, className) {
+    const el = document.createElement(tag)
+    if (value !== undefined) el.textContent = value
+    if (className) el.className = className
+    return el
+  }
+  function satReportCounts(rows) {
+    return rows.reduce((sum, item) => {
+      if (item.valid) {
+        sum.reported++; sum.actual += item.participants; sum.men += item.men; sum.women += item.women
+      } else if (item.status === 'DESARROLLADA') sum.pending++
+      else if (item.status === 'CANCELADA') sum.cancelled++
+      else if (item.status === 'PROGRAMADA' || item.status === 'REPROGRAMADA') { sum.programmed++; sum.projected += item.projected }
+      return sum
+    }, {reported:0,actual:0,men:0,women:0,pending:0,cancelled:0,programmed:0,projected:0})
+  }
+  function satReportSummaryCard(label, value) {
+    const box = satReportNode('article',undefined,'sat-r-kpi')
+    box.append(satReportNode('span',label),satReportNode('strong',typeof value === 'number' ? satReportNumber.format(value) : value))
+    return box
+  }
+  function satReportTable(headers, rows) {
+    const wrap = satReportNode('div',undefined,'sat-r-table-wrap'), table = satReportNode('table',undefined,'sat-r-table')
+    const head = table.createTHead().insertRow(), body = table.createTBody()
+    headers.forEach(label => { const th = satReportNode('th',label); th.scope='col'; head.append(th) })
+    rows.forEach(cells => {
+      const row = body.insertRow()
+      cells.forEach(value => {
+        const td = row.insertCell()
+        if (value instanceof Node) td.append(value)
+        else td.textContent = value
+      })
+    })
+    wrap.append(table)
+    return wrap
+  }
+  function clearSatReport() {
+    satReportState = {session:null,data:null,mode:'month',month:1,request:satReportState.request+1}
+    $('delegationReports').hidden = true
+    $('satReportsLink').hidden = true
+    $('satReportsLink').classList.remove('active')
+    $('satReportsLink').removeAttribute('aria-current')
+    $('satReportBody').replaceChildren()
+    $('satReportBody').setAttribute('aria-busy','false')
+    $('satReportRefresh').disabled = false
+  }
+  function renderSatReport() {
+    const data = satReportState.data
+    if (!data || !reportCanOpen() || satReportState.session !== delegationSession) return
+    const month = satReportState.month, annual = satReportState.mode === 'year'
+    const body = $('satReportBody'), rows = data.activities.filter(a => annual ? a.month<=month : a.month===month)
+    const totals = satReportCounts(rows)
+    const target = annual ? data.targets.reduce((a,b)=>a+b,0) : data.targets[month-1]
+    const percentage = target > 0 ? Math.round(totals.actual / target * 1000) / 10 : null
+    const pct = percentage === null ? '—' : satReportPercent.format(percentage)+'%'
+    const monthName = satReportMonthNames[month-1]
+    const hero = satReportNode('div',undefined,'sat-r-hero')
+    const score = satReportNode('article',undefined,'sat-r-score')
+    score.dataset.met = String(target > 0 && totals.actual >= target)
+    score.append(satReportNode('span','Delegación · Solo lectura','sat-r-eyebrow'),satReportNode('h2',data.delegation),satReportNode('p',annual?'Avance anual al cierre de '+monthName.toLowerCase()+' · 2027':monthName+' 2027'),satReportNode('strong',pct))
+    if (percentage !== null) {
+      const track = satReportNode('div',undefined,'sat-r-track'), bar=satReportNode('i')
+      track.setAttribute('role','progressbar'); track.setAttribute('aria-label','Cumplimiento de la meta')
+      track.setAttribute('aria-valuenow',String(Math.min(percentage,100))); track.setAttribute('aria-valuetext',pct)
+      bar.style.width = Math.min(100,Math.max(0,percentage))+'%'; track.append(bar); score.append(track)
+    }
+    score.append(satReportNode('p',target===0?'No hay meta POA asignada para este mes.':totals.actual>=target?'Meta alcanzada':'Faltan '+satReportNumber.format(target-totals.actual)+' protagonistas para la meta.'))
+    const kpis = satReportNode('div',undefined,'sat-r-kpis')
+    ;[[annual?'Meta anual POA':'Meta mensual POA',target],['Protagonistas reportados',totals.actual],['Actividades',rows.length],['Con reporte válido',totals.reported],['Pendientes de ejecutar',totals.programmed],['Participantes proyectados',totals.projected],['Hombres / Mujeres',satReportNumber.format(totals.men)+' / '+satReportNumber.format(totals.women)]].forEach(([label,count])=>kpis.append(satReportSummaryCard(label,count)))
+    hero.append(score,kpis)
+    const detail = satReportNode('section',undefined,'sat-r-surface')
+    detail.append(satReportNode('h3',annual?'Seguimiento por mes':'Actividades de '+monthName.toLowerCase()),satReportNode('p',annual?'La meta es del año completo; el avance suma hasta el mes de corte.':'Pendientes de reporte: '+totals.pending+' · Canceladas: '+totals.cancelled+'.'))
+    if (annual) {
+      const annualRows=data.targets.map((goal,i)=>{
+        const counted=satReportCounts(data.activities.filter(a=>a.month===i+1))
+        const name=satReportNode('button',satReportMonthNames[i]); name.type='button'
+        name.onclick=()=>{ satReportState.mode='month'; satReportState.month=i+1; $('satReportMonth').value=String(i+1); renderSatReport(); $('satReportMonthly').focus() }
+        return [name,satReportNumber.format(goal),i<month?satReportNumber.format(counted.programmed):'—',i<month?satReportNumber.format(counted.actual):'—',i<month&&goal>0?satReportPercent.format(counted.actual/goal*100)+'%':'—']
+      })
+      detail.append(satReportTable(['Mes','Meta POA','Programadas','Reportados','Cumplimiento'],annualRows))
+    } else if (rows.length) {
+      detail.append(satReportTable(['Fecha y capacitación','Estado en Central','Protagonistas'],rows.map(a=>{
+        const desc=satReportNode('div')
+        const day=new Date(a.date+'T00:00:00Z')
+        desc.append(satReportNode('small',Number.isNaN(day.getTime())?'Fecha no disponible':satReportDate.format(day)),satReportNode('strong',a.topic||'Capacitación sin título'))
+        if(a.municipality) desc.append(satReportNode('small',a.municipality))
+        const label=a.valid?'Reportada':a.status==='DESARROLLADA'?'Asistencia pendiente':a.status==='CANCELADA'?'Cancelada':a.status==='PROGRAMADA'?'Programada':a.status==='REPROGRAMADA'?'Reprogramada':'Sin estado'
+        const badge=satReportNode('span',label,'sat-r-tag')
+        badge.dataset.state=a.valid?'valid':a.status==='CANCELADA'?'cancelled':'other'
+        const count=satReportNode('div',a.valid?satReportNumber.format(a.participants):['PROGRAMADA','REPROGRAMADA'].includes(a.status)?satReportNumber.format(a.projected):'—')
+        if(a.valid || ['PROGRAMADA','REPROGRAMADA'].includes(a.status)) count.append(satReportNode('small',a.valid?a.men+' H · '+a.women+' M':'Proyectados, no suman al avance'))
+        return [desc,badge,count]
+      })))
+    } else detail.append(satReportNode('div','SAT Central no tiene actividades de tu delegación para este mes.','sat-r-empty'))
+    let checked=''
+    if(data.consultedAt){const d=new Date(data.consultedAt);if(!Number.isNaN(d.getTime()))checked=' · Última sincronización: '+satReportTime.format(d)}
+    body.replaceChildren(hero,detail,satReportNode('p','Fuente: SAT Central y POA 2027. El cumplimiento solo cuenta asistencias reportadas y validadas en Central.'+checked,'sat-r-note'))
+    $('satReportMonthly').setAttribute('aria-pressed',String(!annual)); $('satReportAnnual').setAttribute('aria-pressed',String(annual))
+    $('satReportMonthLabel').textContent = annual ? 'Mes de corte' : 'Mes'
+  }
+  async function loadSatReport() {
+    if (!reportCanOpen()) return
+    const session=delegationSession, request=++satReportState.request, body=$('satReportBody')
+    let updated=false
+    body.setAttribute('aria-busy','true'); $('satReportRefresh').disabled=true; satReportState.data=null
+    body.replaceChildren(satReportNode('p','Consultando SAT Central…','sat-r-empty'))
+    try {
+      const data=await api('/rest/v1/rpc/sat_my_delegation_report',{method:'POST',body:JSON.stringify({p_year:2027})},session.access_token)
+      if (request!==satReportState.request || delegationSession!==session || !reportCanOpen()) return
+      if (!data || data.delegation!==delegationAccount.delegation || data.year!==2027 || !Array.isArray(data.targets) || data.targets.length!==12 || !data.targets.every(n=>Number.isInteger(n)&&n>=0) || !Array.isArray(data.activities)) throw new Error('Reporte no válido')
+      satReportState.data=data; satReportState.session=session; updated=true
+    } catch (error) {
+      if(request!==satReportState.request || delegationSession!==session || !reportCanOpen()) return
+      body.replaceChildren(satReportNode('p',error.sessionExpired?'Tu sesión venció. Iniciá sesión de nuevo para consultar el reporte.':'No se pudo consultar SAT Central. Tocá Actualizar para intentar de nuevo.','sat-r-empty'))
+    } finally {
+      if(request===satReportState.request){body.setAttribute('aria-busy','false'); $('satReportRefresh').disabled=false}
+    }
+    if(updated)renderSatReport()
+  }
+  function openSatReport() {
+    if(!reportCanOpen()) return
+    if($('delegationReports').hidden) {
+      const current = new Intl.DateTimeFormat('en-CA',{year:'numeric',month:'2-digit',timeZone:'America/Managua'}).formatToParts(new Date())
+      const year=Number(current.find(p=>p.type==='year')?.value), month=Number(current.find(p=>p.type==='month')?.value)
+      const selected = /^2027-(0[1-9]|1[0-2])$/.test(selectedPlanPeriod) ? Number(selectedPlanPeriod.slice(-2)) : year===2027 ? month : year>2027 ? 12 : 1
+      satReportState.month=selected
+      $('satReportMonth').value=String(selected)
+      $('delegateView').hidden=true; $('delegationReports').hidden=false
+      $('satReportTitle').focus({preventScroll:true}); $('delegationReports').scrollIntoView({block:'start'})
+    }
+    void loadSatReport()
+  }
+  function bindSatReport() {
+    $('satReportMonth').replaceChildren(...satReportMonthNames.map((name,i)=>new Option(name+' 2027',String(i+1))))
+    $('satReportMonth').onchange=()=>{satReportState.month=Number($('satReportMonth').value); renderSatReport()}
+    for(const [id,mode] of [['satReportMonthly','month'],['satReportAnnual','year']]){
+      $(id).onclick=()=>{satReportState.mode=mode;renderSatReport()}
+    }
+    $('satReportRefresh').onclick=()=>void loadSatReport()
+  }
+
+  connectionBanner(); setupSelectors(); bindSatReport(); bindEvents(); ensureSelectedPlan(); renderPlan()
 })()
