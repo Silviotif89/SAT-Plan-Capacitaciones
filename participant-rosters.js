@@ -134,7 +134,7 @@
     }
     function makeWorkbook(workshops){
       const xlsx=window.XLSX, out=xlsx.utils.book_new()
-      const toRows=events=>events.flatMap(e=>e.participants.map(p=>[p.name,p.document,p.sex,p.company,p.position,p.phone,e.title,Date.parse(e.date+'T00:00:00Z')/86400000+25569,e.department,e.municipality]))
+      const toRows=events=>events.flatMap(e=>e.participants.map(p=>[p.name,p.document,p.sex==='H'?'M':p.sex==='M'?'F':'',p.company,p.position,p.phone,e.title,Date.parse(e.date+'T00:00:00Z')/86400000+25569,e.department,e.municipality]))
       function sheet(list,name){
         const rows=toRows(list).map((raw,i)=>[i+1,...raw]), ws=xlsx.utils.aoa_to_sheet([xHeaders,...rows])
         ws['!cols']=[6,31,20,9,23,22,17,46,15,17,21].map(wch=>({wch}))
