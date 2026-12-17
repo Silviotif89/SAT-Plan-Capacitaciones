@@ -18,6 +18,7 @@
     function still(seq,session=currentSession){return seq===epoch && session===currentSession && allowed()}
     function setEditorDisabled(flag){
       body.querySelectorAll('input').forEach(input=>{input.disabled=flag})
+      for(const row of body.rows) syncRemove(row,flag)
       save.disabled=flag||blocked;more.disabled=flag
     }
     function setOperation(flag){
@@ -43,10 +44,39 @@
       if(!allowed()||waiting||(dirty&&!window.confirm('Hay cambios sin guardar. ¿Salir de esta lista?'))){restore();return false}
       return true
     }
+    function rowHasData(row){
+      return Boolean(row.dataset.saved || [...row.querySelectorAll('input')].some(input=>input.type==='radio'?input.checked:input.value.trim()))
+    }
+    function syncRemove(row,flag=waiting){
+      const button=row.querySelector('.sat-roster-remove')
+      if(button)button.disabled=flag||blocked||!rowHasData(row)
+    }
+    function clearParticipant(row){
+      if(!allowed()||!current||waiting||blocked||!rowHasData(row))return
+      for(const input of row.querySelectorAll('input')){
+        if(input.type==='radio')input.checked=false
+        else input.value=''
+      }
+      delete row.dataset.saved
+      delete row.dataset.error
+      dirty=true
+      syncRemove(row)
+      row.querySelector('input')?.focus()
+      message('Participante quitado de la tabla. Guardá la lista para aplicar el cambio.')
+    }
     function addRow(p={},existing=false) {
       const n=body.rows.length+1,row=body.insertRow()
       if(existing)row.dataset.saved='true'
-      row.insertCell().textContent=String(n)
+      const numberCell=row.insertCell(), controls=document.createElement('div'), remove=document.createElement('button')
+      controls.className='sat-roster-row-number'
+      remove.type='button';remove.className='sat-roster-remove'
+      remove.title='Quitar participante';remove.setAttribute('aria-label','Quitar participante, fila '+n)
+      const svg=document.createElementNS('http://www.w3.org/2000/svg','svg')
+      svg.setAttribute('viewBox','0 0 24 24');svg.setAttribute('aria-hidden','true')
+      const path=document.createElementNS('http://www.w3.org/2000/svg','path')
+      path.setAttribute('d','M3 6h18M9 6V3h6v3m4 0-1 14H6L5 6m5 4v6m4-6v6')
+      svg.append(path);remove.append(svg);controls.append(document.createTextNode(String(n)),remove);numberCell.append(controls)
+      remove.onclick=()=>clearParticipant(row)
       for(const [name,label,length] of fields){
         const td=row.insertCell()
         if(name==='sex'){
@@ -63,6 +93,7 @@
           input.setAttribute('aria-label',label+', fila '+n);input.autocomplete='off';td.append(input)
         }
       }
+      syncRemove(row,false)
       return row
     }
     function paint(rows){
@@ -121,14 +152,14 @@
       if(!allowed()||!current||waiting||blocked)return
       const {rows,errors,focus}=collect()
       if(errors.length){message(errors.slice(0,3).join(' ')+(errors.length>3?' Hay '+(errors.length-3)+' filas más marcadas.':''),true);focus?.focus();return}
-      if(rows.length===0){message('Ingresá al menos un participante para guardar.',true);return}
+      if(rows.length===0&&(!dirty||revision===0)){message('Ingresá al menos un participante para guardar.',true);return}
       const seq=++epoch,session=currentSession
       setOperation(true);setEditorDisabled(true);message('Guardando la lista…')
       try{
         const data=await rpc('sat_2027_roster_save',{p_activity_id:current.id,p_revision:revision,p_rows:rows},session.access_token)
         if(!still(seq,session))return
         if(!data||!Number.isInteger(data.revision)||data.count!==rows.length)throw Error('No pude confirmar el guardado.')
-        revision=data.revision;dirty=false;paint(rows);message(data.count+' participantes guardados.')
+        revision=data.revision;dirty=false;paint(rows);message(data.count===0?'Lista guardada sin participantes.':data.count===1?'1 participante guardado.':data.count+' participantes guardados.')
       }catch(e){if(still(seq,session)){blocked=e.code==='40001'||/lista cambió/i.test(e.message||'');message(e.message||'No se guardó la lista. Tus datos siguen en pantalla.',true)}}
       finally{if(still(seq,session)){setOperation(false);setEditorDisabled(false)}}
     }
@@ -167,7 +198,8 @@
     month.replaceChildren(...months.map((name,i)=>new Option(name+' 2027',String(i+1))))
     month.onchange=()=>{if(guardChange(()=>{month.value=String(previousMonth)})){previousMonth=Number(month.value);void loadEvents()}}
     picker.onchange=()=>{if(guardChange(()=>{picker.value=current?.id||''}))void selectEvent(picker.value)}
-    body.addEventListener('input',()=>{dirty=true});body.addEventListener('change',()=>{dirty=true})
+    function onEdit(event){dirty=true;const row=event.target.closest('tr');if(row)syncRemove(row)}
+    body.addEventListener('input',onEdit);body.addEventListener('change',onEdit)
     more.onclick=()=>{const n=Math.min(25,500-body.rows.length);if(n<=0){message('La lista admite hasta 500 participantes por capacitación.');return}let first;for(let i=0;i<n;i++){const row=addRow();first??=row}first?.querySelector('input')?.focus()}
     save.onclick=()=>void saveRows();dl.onclick=()=>void download()
     el('satRosterBack').onclick=()=>document.querySelector('.sidebar nav a[href="#delegateView"]')?.click()
