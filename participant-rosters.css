@@ -22,3 +22,9 @@
 .sat-roster-scroll tr[data-error=true]{background:#fff0f0}
 @media(max-width:760px){.sat-roster-controls{grid-template-columns:1fr 1fr}.sat-roster-controls button{grid-column:1/-1;justify-self:start}}
 @media(max-width:460px){.sat-roster-header{align-items:flex-start;flex-direction:column}.sat-roster-controls{grid-template-columns:1fr}}
+
+.sat-roster-row-number{display:flex;align-items:center;gap:.32rem;white-space:nowrap;font-variant-numeric:tabular-nums}
+.sat-roster button.sat-roster-remove{display:grid;place-items:center;width:32px;height:32px;padding:4px;color:#963348;border:1px solid transparent;background:transparent;border-radius:.4rem}
+.sat-roster button.sat-roster-remove:not(:disabled):hover{background:#fff0f3;border-color:#e8aeba}
+.sat-roster button.sat-roster-remove:disabled{opacity:.28}
+.sat-roster-remove svg{width:17px;height:17px;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;fill:none}
