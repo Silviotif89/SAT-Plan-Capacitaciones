@@ -2077,7 +2077,7 @@
     const data = satReportState.data
     if (!data || !reportCanOpen() || satReportState.session !== delegationSession) return
     const month = satReportState.month, annual = satReportState.mode === 'year'
-    const body = $('satReportBody'), rows = data.activities.filter(a => annual ? a.month<=month : a.month===month)
+    const body = $('satReportBody'), rows = annual ? data.activities : data.activities.filter(a => a.month===month)
     const totals = satReportCounts(rows)
     const target = annual ? data.targets.reduce((a,b)=>a+b,0) : data.targets[month-1]
     const percentage = target > 0 ? Math.round(totals.actual / target * 1000) / 10 : null
@@ -2086,7 +2086,7 @@
     const hero = satReportNode('div',undefined,'sat-r-hero')
     const score = satReportNode('article',undefined,'sat-r-score')
     score.dataset.met = String(target > 0 && totals.actual >= target)
-    score.append(satReportNode('span','Delegación · Solo lectura','sat-r-eyebrow'),satReportNode('h2',data.delegation),satReportNode('p',annual?'Avance anual al cierre de '+monthName.toLowerCase()+' · 2027':monthName+' 2027'),satReportNode('strong',pct))
+    score.append(satReportNode('span','Delegación · Solo lectura','sat-r-eyebrow'),satReportNode('h2',data.delegation),satReportNode('p',annual?'Resumen anual · Enero a diciembre 2027':monthName+' 2027'),satReportNode('strong',pct))
     if (percentage !== null) {
       const track = satReportNode('div',undefined,'sat-r-track'), bar=satReportNode('i')
       track.setAttribute('role','progressbar'); track.setAttribute('aria-label','Cumplimiento de la meta')
@@ -2098,13 +2098,11 @@
     ;[[annual?'Meta anual POA':'Meta mensual POA',target],['Protagonistas reportados',totals.actual],['Actividades',rows.length],['Con reporte válido',totals.reported],['Pendientes de ejecutar',totals.programmed],['Participantes proyectados',totals.projected],['Hombres / Mujeres',satReportNumber.format(totals.men)+' / '+satReportNumber.format(totals.women)]].forEach(([label,count])=>kpis.append(satReportSummaryCard(label,count)))
     hero.append(score,kpis)
     const detail = satReportNode('section',undefined,'sat-r-surface')
-    detail.append(satReportNode('h3',annual?'Seguimiento por mes':'Actividades de '+monthName.toLowerCase()),satReportNode('p',annual?'La meta es del año completo; el avance suma hasta el mes de corte.':'Pendientes de reporte: '+totals.pending+' · Canceladas: '+totals.cancelled+'.'))
+    detail.append(satReportNode('h3',annual?'Seguimiento por mes':'Actividades de '+monthName.toLowerCase()),satReportNode('p',annual?'La meta y los registros corresponden a todo 2027.':'Pendientes de reporte: '+totals.pending+' · Canceladas: '+totals.cancelled+'.'))
     if (annual) {
       const annualRows=data.targets.map((goal,i)=>{
         const counted=satReportCounts(data.activities.filter(a=>a.month===i+1))
-        const name=satReportNode('button',satReportMonthNames[i]); name.type='button'
-        name.onclick=()=>{ satReportState.mode='month'; satReportState.month=i+1; $('satReportMonth').value=String(i+1); renderSatReport(); $('satReportMonthly').focus() }
-        return [name,satReportNumber.format(goal),i<month?satReportNumber.format(counted.programmed):'—',i<month?satReportNumber.format(counted.actual):'—',i<month&&goal>0?satReportPercent.format(counted.actual/goal*100)+'%':'—']
+        return [satReportMonthNames[i],satReportNumber.format(goal),satReportNumber.format(counted.programmed),satReportNumber.format(counted.actual),goal>0?satReportPercent.format(counted.actual/goal*100)+'%':'—']
       })
       detail.append(satReportTable(['Mes','Meta POA','Programadas','Reportados','Cumplimiento'],annualRows))
     } else if (rows.length) {
@@ -2124,8 +2122,7 @@
     let checked=''
     if(data.consultedAt){const d=new Date(data.consultedAt);if(!Number.isNaN(d.getTime()))checked=' · Última sincronización: '+satReportTime.format(d)}
     body.replaceChildren(hero,detail,satReportNode('p','Fuente: SAT Central y POA 2027. El cumplimiento solo cuenta asistencias reportadas y validadas en Central.'+checked,'sat-r-note'))
-    $('satReportMonthly').setAttribute('aria-pressed',String(!annual)); $('satReportAnnual').setAttribute('aria-pressed',String(annual))
-    $('satReportMonthLabel').textContent = annual ? 'Mes de corte' : 'Mes'
+    syncSatReportPeriodControls()
   }
   async function loadSatReport() {
     if (!reportCanOpen()) return
@@ -2154,16 +2151,24 @@
       const selected = /^2027-(0[1-9]|1[0-2])$/.test(selectedPlanPeriod) ? Number(selectedPlanPeriod.slice(-2)) : year===2027 ? month : year>2027 ? 12 : 1
       satReportState.month=selected
       $('satReportMonth').value=String(selected)
+      syncSatReportPeriodControls()
       $('delegateView').hidden=true; $('delegationReports').hidden=false
       $('satReportTitle').focus({preventScroll:true}); $('delegationReports').scrollIntoView({block:'start'})
     }
     void loadSatReport()
   }
+  function syncSatReportPeriodControls() {
+    const annual=satReportState.mode==='year'
+    $('satReportMonthly').setAttribute('aria-pressed',String(!annual))
+    $('satReportAnnual').setAttribute('aria-pressed',String(annual))
+    $('satReportMonthControl').hidden=annual
+    $('satReportMonth').disabled=annual
+  }
   function bindSatReport() {
     $('satReportMonth').replaceChildren(...satReportMonthNames.map((name,i)=>new Option(name+' 2027',String(i+1))))
-    $('satReportMonth').onchange=()=>{satReportState.month=Number($('satReportMonth').value); renderSatReport()}
+    $('satReportMonth').onchange=()=>{if(satReportState.mode!=='month')return; satReportState.month=Number($('satReportMonth').value); renderSatReport()}
     for(const [id,mode] of [['satReportMonthly','month'],['satReportAnnual','year']]){
-      $(id).onclick=()=>{satReportState.mode=mode;renderSatReport()}
+      $(id).onclick=()=>{satReportState.mode=mode;syncSatReportPeriodControls();renderSatReport()}
     }
     $('satReportRefresh').onclick=()=>void loadSatReport()
   }

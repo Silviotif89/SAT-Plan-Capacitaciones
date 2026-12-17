@@ -12,7 +12,7 @@
   <meta name="twitter:description" content="Registro institucional del Plan Mensual de Capacitaciones del SAT INTUR.">
   <title>Plan de Capacitaciones</title>
   <link rel="stylesheet" href="styles.css?v=20261214-ddt-excel-v1">
-  <link rel="stylesheet" href="delegation-reports.css?v=2027-1">
+  <link rel="stylesheet" href="delegation-reports.css?v=2027-2">
 </head>
 <body>
   <div class="app-shell">
@@ -137,7 +137,7 @@
       </header>
       <div class="sat-r-controls">
         <div role="group" aria-label="Vista del reporte"><button id="satReportMonthly" type="button" aria-pressed="true">Mensual</button><button id="satReportAnnual" type="button" aria-pressed="false">Anual</button></div>
-        <label><span id="satReportMonthLabel">Mes</span> <select id="satReportMonth" aria-labelledby="satReportMonthLabel"></select></label>
+        <label id="satReportMonthControl"><span id="satReportMonthLabel">Mes del reporte</span> <select id="satReportMonth" aria-labelledby="satReportMonthLabel"></select></label>
       </div>
       <div id="satReportBody" aria-live="polite" aria-busy="false"></div>
     </section>
@@ -272,6 +272,6 @@
   <script src="vendor/xlsx-js-style.min.js"></script>
   <script src="vendor/pizzip.min.js"></script>
   <script src="plan-export.js?v=20261214-ddt-excel-v1"></script>
-  <script src="app.js?v=2027-delegation-reports-1"></script>
+  <script src="app.js?v=2027-delegation-reports-2"></script>
 </body>
 </html>
